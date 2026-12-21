@@ -1,60 +1,20 @@
-###############################
-# Common defaults/definitions #
-###############################
+.PHONY: up down docker.up docker.down reset test test.replicas
 
-# Checks two given strings for equality.
-eq = $(if $(or $(1),$(2)),$(and $(findstring $(1),$(2)),\
-                                $(findstring $(2),$(1))),1)
-
-
-
-
-###########
-# Aliases #
-###########
-
-down: docker.down
-
-
-up: docker.up
-
-
-
-
-###################
-# Docker commands #
-###################
-
-# Stop Docker Compose environment and remove all related containers.
-#
-# Usage:
-#	make docker.down
-
-docker.down:
-	-docker compose down --rmi=local -v
-
-
-# Run Docker Compose environment.
-#
-# Usage:
-#	make docker.up [( [background=no]
-#	                | background=yes [log=(no|yes)] )]
-
-docker.up: docker.down
-	docker compose up --build \
-		$(if $(call eq,$(background),yes),-d,--abort-on-container-exit)
-ifeq ($(background),yes)
-ifeq ($(log),yes)
+up docker.up:
+	docker compose up --build $(if $(filter yes,$(background)),-d --wait,--abort-on-container-failure)
+ifeq ($(background)-$(log),yes-yes)
 	docker compose logs -f
 endif
-endif
 
+down docker.down:
+	docker compose down --remove-orphans
 
+reset:
+	@test "$(confirm)" = yes || { echo "To delete all wallet data, run make reset confirm=yes"; exit 1; }
+	docker compose down --remove-orphans --volumes
 
+test:
+	./scripts/test.sh
 
-##################
-# .PHONY section #
-##################
-
-.PHONY: down up \
-        docker.down docker.up
+test.replicas:
+	node scripts/replica-check.mjs
